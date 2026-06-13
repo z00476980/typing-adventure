@@ -1,0 +1,47 @@
+import Database from 'better-sqlite3'
+import path from 'path'
+import { fileURLToPath } from 'url'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const dbPath = path.join(__dirname, 'typing-adventure.db')
+
+export function getLocalTimeString() {
+  const d = new Date()
+  const pad = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+
+let db
+export function getDb() {
+  if (!db) {
+    db = new Database(dbPath)
+    db.pragma('journal_mode = WAL')
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT UNIQUE NOT NULL,
+        password TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS progress (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        current_world INTEGER DEFAULT 1,
+        current_level INTEGER DEFAULT 1,
+        levels_completed TEXT DEFAULT '{}',
+        total_coins INTEGER DEFAULT 0,
+        equipped_items TEXT DEFAULT '[]',
+        unlocked_achievements TEXT DEFAULT '[]',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (user_id) REFERENCES users(id),
+        UNIQUE(user_id)
+      );
+    `)
+    try { db.exec('ALTER TABLE users ADD COLUMN updated_at TEXT;') } catch {}
+    try { db.exec('ALTER TABLE progress ADD COLUMN created_at TEXT;') } catch {}
+    try { db.exec('ALTER TABLE progress ADD COLUMN updated_at TEXT;') } catch {}
+  }
+  return db
+}

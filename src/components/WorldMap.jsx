@@ -1,8 +1,10 @@
 import { motion } from 'framer-motion'
 import { WORLDS, LEVELS } from '../data/curriculum'
 import LevelNode from './LevelNode'
+import { useAuth } from '../store/AuthContext'
 
 export default function WorldMap({ progress, onSelectLevel }) {
+  const { user, logout } = useAuth()
   const worlds = [1, 2, 3, 4]
 
   return (
@@ -13,6 +15,12 @@ export default function WorldMap({ progress, onSelectLevel }) {
           <div>
             <h1 className="text-3xl font-display text-forest-800">冒险地图</h1>
             <p className="text-forest-600">金币: 🪙 {progress.totalCoins}</p>
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            <span className="text-forest-600 text-sm">👤 {user?.username}</span>
+            <button onClick={logout} className="bg-white/70 hover:bg-white text-forest-700 text-sm px-3 py-1.5 rounded-lg shadow">
+              退出
+            </button>
           </div>
         </div>
 

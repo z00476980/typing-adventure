@@ -1,6 +1,19 @@
+import { useEffect } from 'react'
 import { motion } from 'framer-motion'
 
 export default function LevelComplete({ result, accuracy, wpm, stars, coinsEarned, level, onNext, onRetry, onMap }) {
+  useEffect(() => {
+    if (!onNext) return
+    const handler = (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault()
+        onNext()
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [onNext])
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-forest-100 to-forest-200 flex items-center justify-center p-4">
       <motion.div

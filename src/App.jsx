@@ -1,3 +1,6 @@
+import { useState, useEffect, useRef } from 'react'
+import { BrowserRouter, Routes, Route, useNavigate } from 'react-router-dom'
+import { AuthProvider, useAuth } from './store/AuthContext'
 import { GameProvider, useGame } from './store/GameContext'
 import { LEVELS } from './data/curriculum'
 import { getNextLevel } from './store/progressStore'
@@ -8,6 +11,22 @@ import GameScreen from './components/GameScreen'
 import LevelComplete from './components/LevelComplete'
 import Shop from './components/Shop'
 import Achievements from './components/Achievements'
+import LoginPage from './pages/LoginPage'
+import RegisterPage from './pages/RegisterPage'
+import ChangePasswordPage from './pages/ChangePasswordPage'
+
+const SCREEN_TO_PATH = {
+  title: '/',
+  map: '/map',
+  game: '/game',
+  complete: '/complete',
+  shop: '/shop',
+  achievements: '/achievements',
+  changePassword: '/change-password',
+}
+const PATH_TO_SCREEN = Object.fromEntries(
+  Object.entries(SCREEN_TO_PATH).map(([k, v]) => [v, k])
+)
 
 const SHOP_ITEMS = [
   { id: 'hat', cost: 200 },
@@ -20,10 +39,49 @@ const SHOP_ITEMS = [
 
 function AppContent() {
   const { state, dispatch } = useGame()
-  const { screen, progress } = state
+  const navigate = useNavigate()
+  const { screen, progress, progressLoaded } = state
   const levelId = `${progress.currentWorld}-${progress.currentLevel}`
+  const hasProgress = progressLoaded && Object.keys(progress.levelsCompleted).length > 0
+  const screenRef = useRef(screen)
+  screenRef.current = screen
 
-  const handleStart = () => dispatch({ type: 'SET_SCREEN', payload: 'map' })
+  // Screen → URL (after progress loaded, on every screen change)
+  useEffect(() => {
+    if (!progressLoaded) return
+    const path = SCREEN_TO_PATH[screen]
+    if (path && window.location.pathname !== path) {
+      navigate(path)
+    }
+  }, [screen])
+
+  // Initial load: sync URL to screen after progress loads
+  useEffect(() => {
+    if (!progressLoaded) return
+    const s = PATH_TO_SCREEN[window.location.pathname]
+    if (s && s !== screen) {
+      dispatch({ type: 'SET_SCREEN', payload: s })
+    }
+  }, [progressLoaded])
+
+  // Browser back/forward → screen
+  useEffect(() => {
+    const handler = () => {
+      const s = PATH_TO_SCREEN[window.location.pathname]
+      if (s) {
+        dispatch({ type: 'SET_SCREEN', payload: s })
+      }
+    }
+    window.addEventListener('popstate', handler)
+    return () => window.removeEventListener('popstate', handler)
+  }, [])
+
+  const handleContinue = () => dispatch({ type: 'SET_SCREEN', payload: 'map' })
+
+  const handleReset = () => {
+    dispatch({ type: 'RESET_ALL' })
+    dispatch({ type: 'SET_SCREEN', payload: 'map' })
+  }
 
   const handleSelectLevel = (level) => {
     dispatch({ type: 'UPDATE_PROGRESS', payload: { ...progress, currentWorld: level.world, currentLevel: level.level } })
@@ -123,7 +181,13 @@ function AppContent() {
     }
   }
 
-  if (screen === 'title') return <TitleScreen onStart={handleStart} />
+  if (!progressLoaded) return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-green-100 via-green-200 to-emerald-300">
+      <p className="text-xl text-green-700">加载进度中...</p>
+    </div>
+  )
+
+  if (screen === 'title') return <TitleScreen onContinue={handleContinue} onReset={handleReset} hasProgress={hasProgress} onOpenPassword={() => dispatch({ type: 'SET_SCREEN', payload: 'changePassword' })} />
   if (screen === 'map') return (
     <div>
       <WorldMap progress={progress} onSelectLevel={handleSelectLevel} />
@@ -149,14 +213,45 @@ function AppContent() {
   }
   if (screen === 'shop') return <Shop progress={progress} onBuy={handleBuy} onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
   if (screen === 'achievements') return <Achievements unlocked={progress.unlockedAchievements} onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
+  if (screen === 'changePassword') return <ChangePasswordPage onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'title' })} />
 
-  return <TitleScreen onStart={handleStart} />
+  return <TitleScreen onContinue={handleContinue} onReset={handleReset} hasProgress={hasProgress} onOpenPassword={() => dispatch({ type: 'SET_SCREEN', payload: 'changePassword' })} />
+}
+
+function AuthGate({ children }) {
+  const { user, loading } = useAuth()
+  const [authScreen, setAuthScreen] = useState('login')
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-green-100 via-green-200 to-emerald-300">
+        <p className="text-xl text-green-700">加载中...</p>
+      </div>
+    )
+  }
+
+  if (!user) {
+    if (authScreen === 'login') {
+      return <LoginPage onSwitch={() => setAuthScreen('register')} />
+    }
+    return <RegisterPage onSwitch={() => setAuthScreen('login')} />
+  }
+
+  return children
 }
 
 export default function App() {
   return (
-    <GameProvider>
-      <AppContent />
-    </GameProvider>
+    <BrowserRouter>
+      <AuthProvider>
+        <AuthGate>
+          <GameProvider>
+            <Routes>
+              <Route path="*" element={<AppContent />} />
+            </Routes>
+          </GameProvider>
+        </AuthGate>
+      </AuthProvider>
+    </BrowserRouter>
   )
 }

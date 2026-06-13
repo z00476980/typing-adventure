@@ -3,3 +3,6 @@ dist
 .superpowers
 .DS_Store
 *.log
+server/*.db
+server/*.db-shm
+server/*.db-wal
