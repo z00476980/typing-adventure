@@ -11,22 +11,36 @@ import GameScreen from './components/GameScreen'
 import LevelComplete from './components/LevelComplete'
 import Shop from './components/Shop'
 import Achievements from './components/Achievements'
+import FallingLetters from './components/FallingLetters'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
+import SettingsPage from './pages/SettingsPage'
 
-const SCREEN_TO_PATH = {
+const STATIC_PATHS = {
   title: '/',
   map: '/map',
-  game: '/game',
   complete: '/complete',
   shop: '/shop',
   achievements: '/achievements',
+  fallingLetters: '/falling-letters',
   changePassword: '/change-password',
+  settings: '/settings',
 }
-const PATH_TO_SCREEN = Object.fromEntries(
-  Object.entries(SCREEN_TO_PATH).map(([k, v]) => [v, k])
+const PATH_TO_STATIC = Object.fromEntries(
+  Object.entries(STATIC_PATHS).map(([k, v]) => [v, k])
 )
+
+function getPath(screen, levelId) {
+  if (screen === 'game') return `/game/${levelId}`
+  return STATIC_PATHS[screen] || '/'
+}
+
+function parsePath(pathname) {
+  const game = pathname.match(/^\/game(?:\/(\d+-\d+))?$/)
+  if (game) return { screen: 'game', levelId: game[1] }
+  return { screen: PATH_TO_STATIC[pathname] || 'title', levelId: null }
+}
 
 const SHOP_ITEMS = [
   { id: 'hat', cost: 200 },
@@ -39,27 +53,52 @@ const SHOP_ITEMS = [
 
 function AppContent() {
   const { state, dispatch } = useGame()
+  const { user } = useAuth()
   const navigate = useNavigate()
   const { screen, progress, progressLoaded } = state
   const levelId = `${progress.currentWorld}-${progress.currentLevel}`
   const hasProgress = progressLoaded && Object.keys(progress.levelsCompleted).length > 0
   const screenRef = useRef(screen)
   screenRef.current = screen
+  const progressRef = useRef(progress)
+  progressRef.current = progress
+  const [worldLocks, setWorldLocks] = useState({})
+
+  useEffect(() => {
+    if (!user) return
+    fetch('/api/settings/world-locks', {
+      headers: { Authorization: `Bearer ${user.token}` }
+    }).then(r => r.json()).then(setWorldLocks).catch(() => {})
+  }, [user])
+
+  const handleToggleLock = (worldId, locked) => {
+    if (!user) return
+    setWorldLocks(prev => ({ ...prev, [worldId]: locked }))
+    fetch('/api/settings/world-locks', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${user.token}` },
+      body: JSON.stringify({ worldId, locked }),
+    }).catch(() => {})
+  }
 
   // Screen → URL (after progress loaded, on every screen change)
   useEffect(() => {
     if (!progressLoaded) return
-    const path = SCREEN_TO_PATH[screen]
+    const path = getPath(screen, levelId)
     if (path && window.location.pathname !== path) {
       navigate(path)
     }
-  }, [screen])
+  }, [screen, levelId])
 
   // Initial load: sync URL to screen after progress loads
   useEffect(() => {
     if (!progressLoaded) return
-    const s = PATH_TO_SCREEN[window.location.pathname]
-    if (s && s !== screen) {
+    const { screen: s, levelId: lid } = parsePath(window.location.pathname)
+    if (lid && s === 'game') {
+      const [w, l] = lid.split('-').map(Number)
+      dispatch({ type: 'UPDATE_PROGRESS', payload: { ...progress, currentWorld: w, currentLevel: l } })
+    }
+    if (s !== screen) {
       dispatch({ type: 'SET_SCREEN', payload: s })
     }
   }, [progressLoaded])
@@ -67,10 +106,12 @@ function AppContent() {
   // Browser back/forward → screen
   useEffect(() => {
     const handler = () => {
-      const s = PATH_TO_SCREEN[window.location.pathname]
-      if (s) {
-        dispatch({ type: 'SET_SCREEN', payload: s })
+      const { screen: s, levelId: lid } = parsePath(window.location.pathname)
+      if (lid && s === 'game') {
+        const [w, l] = lid.split('-').map(Number)
+        dispatch({ type: 'UPDATE_PROGRESS', payload: { ...progressRef.current, currentWorld: w, currentLevel: l } })
       }
+      dispatch({ type: 'SET_SCREEN', payload: s })
     }
     window.addEventListener('popstate', handler)
     return () => window.removeEventListener('popstate', handler)
@@ -84,6 +125,7 @@ function AppContent() {
   }
 
   const handleSelectLevel = (level) => {
+    if (worldLocks[level.world]) return
     dispatch({ type: 'UPDATE_PROGRESS', payload: { ...progress, currentWorld: level.world, currentLevel: level.level } })
     dispatch({ type: 'SET_SCREEN', payload: 'game' })
   }
@@ -190,14 +232,16 @@ function AppContent() {
   if (screen === 'title') return <TitleScreen onContinue={handleContinue} onReset={handleReset} hasProgress={hasProgress} onOpenPassword={() => dispatch({ type: 'SET_SCREEN', payload: 'changePassword' })} />
   if (screen === 'map') return (
     <div>
-      <WorldMap progress={progress} onSelectLevel={handleSelectLevel} />
+      <WorldMap progress={progress} onSelectLevel={handleSelectLevel} worldLocks={worldLocks} />
       <div className="fixed bottom-4 left-0 right-0 flex justify-center gap-4">
         <button onClick={() => dispatch({ type: 'SET_SCREEN', payload: 'shop' })} className="bg-white shadow-md rounded-xl px-5 py-2 text-forest-700 font-display">🏪 商店</button>
+        <button onClick={() => dispatch({ type: 'SET_SCREEN', payload: 'fallingLetters' })} className="bg-white shadow-md rounded-xl px-5 py-2 text-forest-700 font-display">🎯 字母雨</button>
         <button onClick={() => dispatch({ type: 'SET_SCREEN', payload: 'achievements' })} className="bg-white shadow-md rounded-xl px-5 py-2 text-forest-700 font-display">🏆 成就</button>
+        <button onClick={() => dispatch({ type: 'SET_SCREEN', payload: 'settings' })} className="bg-white shadow-md rounded-xl px-5 py-2 text-forest-700 font-display">⚙️ 管理</button>
       </div>
     </div>
   )
-  if (screen === 'game') return <GameScreen levelId={levelId} onComplete={handleLevelComplete} onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
+  if (screen === 'game') return <GameScreen levelId={levelId} levelsCompleted={progress.levelsCompleted} onComplete={handleLevelComplete} onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
   if (screen === 'complete' && state.gameState) {
     const { result, accuracy, wpm, stars, coinsEarned, level } = state.gameState
     const next = getNextLevel(progress.currentWorld, progress.currentLevel, progress.levelsCompleted)
@@ -213,6 +257,8 @@ function AppContent() {
   }
   if (screen === 'shop') return <Shop progress={progress} onBuy={handleBuy} onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
   if (screen === 'achievements') return <Achievements unlocked={progress.unlockedAchievements} onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
+  if (screen === 'fallingLetters') return <FallingLetters onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
+  if (screen === 'settings') return <SettingsPage locks={worldLocks} onToggle={handleToggleLock} onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
   if (screen === 'changePassword') return <ChangePasswordPage onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'title' })} />
 
   return <TitleScreen onContinue={handleContinue} onReset={handleReset} hasProgress={hasProgress} onOpenPassword={() => dispatch({ type: 'SET_SCREEN', payload: 'changePassword' })} />
@@ -220,7 +266,12 @@ function AppContent() {
 
 function AuthGate({ children }) {
   const { user, loading } = useAuth()
+  const navigate = useNavigate()
   const [authScreen, setAuthScreen] = useState('login')
+
+  useEffect(() => {
+    if (!user && !loading) navigate('/', { replace: true })
+  }, [user, loading])
 
   if (loading) {
     return (

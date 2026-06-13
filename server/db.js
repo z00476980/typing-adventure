@@ -42,6 +42,19 @@ export function getDb() {
     try { db.exec('ALTER TABLE users ADD COLUMN updated_at TEXT;') } catch {}
     try { db.exec('ALTER TABLE progress ADD COLUMN created_at TEXT;') } catch {}
     try { db.exec('ALTER TABLE progress ADD COLUMN updated_at TEXT;') } catch {}
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS world_locks (
+        world_id INTEGER PRIMARY KEY,
+        locked INTEGER NOT NULL DEFAULT 0
+      );
+    `)
+    const count = db.prepare('SELECT COUNT(*) as c FROM world_locks').get()
+    if (count.c === 0) {
+      db.prepare('INSERT INTO world_locks (world_id, locked) VALUES (1, 0)').run()
+      db.prepare('INSERT INTO world_locks (world_id, locked) VALUES (2, 0)').run()
+      db.prepare('INSERT INTO world_locks (world_id, locked) VALUES (3, 0)').run()
+      db.prepare('INSERT INTO world_locks (world_id, locked) VALUES (4, 0)').run()
+    }
   }
   return db
 }

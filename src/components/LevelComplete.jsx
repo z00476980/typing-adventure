@@ -5,14 +5,14 @@ export default function LevelComplete({ result, accuracy, wpm, stars, coinsEarne
   useEffect(() => {
     if (!onNext) return
     const handler = (e) => {
-      if (e.code === 'Space') {
+      if (e.code === 'Space' && accuracy >= 100) {
         e.preventDefault()
         onNext()
       }
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [onNext])
+  }, [onNext, accuracy])
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-forest-100 to-forest-200 flex items-center justify-center p-4">
@@ -71,7 +71,16 @@ export default function LevelComplete({ result, accuracy, wpm, stars, coinsEarne
             </motion.button>
           )}
           {onNext && (
-            <motion.button whileTap={{ scale: 0.95 }} onClick={onNext} className="bg-forest-500 text-white px-8 py-3 rounded-xl font-display text-lg shadow-md">
+            <motion.button
+              whileTap={{ scale: 0.95 }}
+              onClick={onNext}
+              disabled={accuracy < 100}
+              className={`px-8 py-3 rounded-xl font-display text-lg shadow-md transition-colors ${
+                accuracy < 100
+                  ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                  : 'bg-forest-500 text-white hover:bg-forest-600'
+              }`}
+            >
               下一关 →
             </motion.button>
           )}

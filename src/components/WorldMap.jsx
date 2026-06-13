@@ -3,7 +3,7 @@ import { WORLDS, LEVELS } from '../data/curriculum'
 import LevelNode from './LevelNode'
 import { useAuth } from '../store/AuthContext'
 
-export default function WorldMap({ progress, onSelectLevel }) {
+export default function WorldMap({ progress, onSelectLevel, worldLocks = {} }) {
   const { user, logout } = useAuth()
   const worlds = [1, 2, 3, 4]
 
@@ -27,7 +27,8 @@ export default function WorldMap({ progress, onSelectLevel }) {
         {worlds.map(worldId => {
           const world = WORLDS.find(w => w.id === worldId)
           const worldLevels = LEVELS.filter(l => l.world === worldId)
-          const unlocked = worldId <= progress.currentWorld
+          const isLocked = worldLocks[worldId]
+          const unlocked = !isLocked && worldId <= progress.currentWorld
 
           return (
             <motion.div
@@ -48,7 +49,7 @@ export default function WorldMap({ progress, onSelectLevel }) {
                 {worldLevels.map(level => {
                   const result = progress.levelsCompleted[level.id]
                   const isCurrent = worldId === progress.currentWorld && level.level === progress.currentLevel
-                  const prevCompleted = level.level === 1 || progress.levelsCompleted[`${worldId}-${level.level - 1}`]
+                  const prevCompleted = level.level === 1 || progress.levelsCompleted[`${worldId}-${level.level - 1}`]?.bestAccuracy === 100
                   return (
                     <LevelNode
                       key={level.id}
