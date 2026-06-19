@@ -1,6 +1,10 @@
 import jwt from 'jsonwebtoken'
 
-const JWT_SECRET = process.env.JWT_SECRET || 'typing-adventure-secret-key'
+const JWT_SECRET = process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' ? null : 'dev-secret-not-for-production')
+if (!JWT_SECRET) {
+  console.error('FATAL: JWT_SECRET environment variable is required in production')
+  process.exit(1)
+}
 
 export function generateToken(userId) {
   return jwt.sign({ userId }, JWT_SECRET, { expiresIn: '7d' })

@@ -3,7 +3,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const dbPath = path.join(__dirname, 'typing-adventure.db')
+const dbPath = process.env.DATABASE_PATH || path.join(__dirname, 'typing-adventure.db')
 
 export function getLocalTimeString() {
   const d = new Date()
@@ -38,6 +38,14 @@ export function getDb() {
         FOREIGN KEY (user_id) REFERENCES users(id),
         UNIQUE(user_id)
       );
+      CREATE TABLE IF NOT EXISTS audit_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER,
+        action TEXT NOT NULL,
+        detail TEXT,
+        ip TEXT,
+        created_at TEXT NOT NULL
+      );
     `)
     try { db.exec('ALTER TABLE users ADD COLUMN updated_at TEXT;') } catch {}
     try { db.exec('ALTER TABLE progress ADD COLUMN created_at TEXT;') } catch {}
@@ -57,4 +65,11 @@ export function getDb() {
     }
   }
   return db
+}
+
+export function auditLog(userId, action, detail = null, ip = null) {
+  const db = getDb()
+  db.prepare('INSERT INTO audit_log (user_id, action, detail, ip, created_at) VALUES (?, ?, ?, ?, ?)').run(
+    userId, action, detail, ip, getLocalTimeString()
+  )
 }
