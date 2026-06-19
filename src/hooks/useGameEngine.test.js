@@ -79,12 +79,12 @@ describe('useGameEngine', () => {
   it('score increases with combo bonus', () => {
     const gs = createGameState(singleLevel)
     let s = gs
-    s = processKeystroke(s, 'a', singleLevel).state // score 10
-    s = processKeystroke(s, 'a', singleLevel).state // score 20
-    s = processKeystroke(s, 'a', singleLevel).state // score 30
-    s = processKeystroke(s, 'a', singleLevel).state // score 40
-    s = processKeystroke(s, 'a', singleLevel).state // score 50 (combo 5 gives +5 = 15 this round)
-    expect(s.score).toBeGreaterThan(50)
+    s = processKeystroke(s, 'a', singleLevel).state // score 1
+    s = processKeystroke(s, 'a', singleLevel).state // score 2
+    s = processKeystroke(s, 'a', singleLevel).state // score 3
+    s = processKeystroke(s, 'a', singleLevel).state // score 4
+    s = processKeystroke(s, 'a', singleLevel).state // score 8 (1+3 bonus at combo 5)
+    expect(s.score).toBe(8)
   })
 
   it('calculateStars based on accuracy', () => {

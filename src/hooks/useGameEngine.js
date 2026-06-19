@@ -25,9 +25,15 @@ export function processKeystroke(state, key, level) {
   if (isCorrect) {
     newState.correct += 1
     newState.charIndex += 1
+    
     newState.combo += 1
     newState.maxCombo = Math.max(newState.maxCombo, newState.combo)
-    newState.score += 10 + Math.floor(newState.combo / 5) * 5
+    
+    let coins = 1
+    if (newState.combo > 0 && newState.combo % 5 === 0) {
+      coins += 3
+    }
+    newState.score += coins
 
     if (newState.charIndex >= currentTarget.length) {
       newState.charIndex = 0

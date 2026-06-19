@@ -14,7 +14,7 @@ export default function WorldMap({ progress, onSelectLevel, worldLocks = {} }) {
           <span className="text-3xl">🦊</span>
           <div>
             <h1 className="text-3xl font-display text-forest-800">冒险地图</h1>
-            <p className="text-forest-600">金币: 🪙 {progress.totalCoins}</p>
+            <p className="text-forest-800 font-medium">金币: 🪙 {progress.totalCoins}　🔒 继续闯关解锁新世界</p>
           </div>
           <div className="ml-auto flex items-center gap-2">
             <span className="text-forest-600 text-sm">👤 {user?.username}</span>
@@ -66,9 +66,6 @@ export default function WorldMap({ progress, onSelectLevel, worldLocks = {} }) {
           )
         })}
 
-        <div className="flex items-center justify-center gap-2 mt-4 text-forest-600 text-sm">
-          <span>🔒 继续闯关解锁新世界</span>
-        </div>
       </div>
     </div>
   )
