@@ -6,9 +6,16 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const dbPath = process.env.DATABASE_PATH || path.join(__dirname, 'typing-adventure.db')
 
 export function getLocalTimeString() {
-  const d = new Date()
-  const pad = n => String(n).padStart(2, '0')
-  return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+  return new Date().toLocaleString('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false
+  }).replace(/\//g, '/')
 }
 
 let db
