@@ -1,0 +1,6 @@
+docs/
+.superpowers/
+.git/
+.test-credentials.json
+*.md
+*.log
