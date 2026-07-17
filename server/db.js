@@ -62,6 +62,19 @@ export function getDb() {
         world_id INTEGER PRIMARY KEY,
         locked INTEGER NOT NULL DEFAULT 0
       );
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS user_sessions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        timer_minutes INTEGER NOT NULL DEFAULT 15,
+        started_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        locked_at TEXT,
+        FOREIGN KEY (user_id) REFERENCES users(id)
+      );
     `)
     const count = db.prepare('SELECT COUNT(*) as c FROM world_locks').get()
     if (count.c === 0) {
@@ -69,6 +82,10 @@ export function getDb() {
       db.prepare('INSERT INTO world_locks (world_id, locked) VALUES (2, 0)').run()
       db.prepare('INSERT INTO world_locks (world_id, locked) VALUES (3, 0)').run()
       db.prepare('INSERT INTO world_locks (world_id, locked) VALUES (4, 0)').run()
+    }
+    const timerSetting = db.prepare('SELECT value FROM app_settings WHERE key = ?').get('timer_minutes')
+    if (!timerSetting) {
+      db.prepare('INSERT INTO app_settings (key, value) VALUES (?, ?)').run('timer_minutes', '15')
     }
   }
   return db
