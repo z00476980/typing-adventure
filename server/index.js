@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url'
 import authRoutes from './routes/auth.js'
 import progressRoutes from './routes/progress.js'
 import settingsRoutes from './routes/settings.js'
+import sessionRouter from './routes/session.js'
 import { getDb } from './db.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -57,6 +58,7 @@ app.use('/api/auth/register', registerLimiter)
 app.use('/api/auth', authRoutes)
 app.use('/api/progress', progressRoutes)
 app.use('/api/settings', settingsRoutes)
+app.use('/api/session', sessionRouter)
 
 if (NODE_ENV === 'production') {
   const distPath = path.join(__dirname, '../dist')
