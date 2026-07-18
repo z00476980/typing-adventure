@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { WORLDS, LEVELS } from '../data/curriculum'
 import { createGameState, processKeystroke, calcAccuracy, calcWpm, getCurrentChar } from '../hooks/useGameEngine'
 import { useSound } from '../hooks/useSound'
+import { useCountdown } from '../store/CountdownContext'
 import CharacterBubble from './CharacterBubble'
 import TypingTarget from './TypingTarget'
 import ProgressBar from './ProgressBar'
@@ -19,6 +20,26 @@ export default function GameScreen({ levelId, levelsCompleted = {}, onComplete, 
   const [wpm, setWpm] = useState(0)
   const sound = useSound()
   const intervalRef = useRef(null)
+  const { isExpired, isRunning, configuredMinutes } = useCountdown()
+  const completedRef = useRef(false)
+  const prevLevelRef = useRef(levelId)
+
+  if (prevLevelRef.current !== levelId) {
+    prevLevelRef.current = levelId
+    completedRef.current = false
+  }
+
+
+
+  useEffect(() => {
+    if (isExpired && !state.isComplete && !completedRef.current) {
+      completedRef.current = true
+      sound.playComplete()
+      const accuracy = calcAccuracy(state.correct, state.incorrect)
+      const finalWpm = calcWpm(state.correct, state.startTime, Date.now())
+      setTimeout(() => onComplete({ ...state, isComplete: true, endTime: Date.now() }, accuracy, finalWpm), 1500)
+    }
+  }, [isExpired])
 
   useEffect(() => {
     intervalRef.current = setInterval(() => {
@@ -86,7 +107,7 @@ export default function GameScreen({ levelId, levelsCompleted = {}, onComplete, 
         )}
       </div>
 
-      {/* 游戏主体（原样居中） */}
+      {/* 游戏主体 */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
