@@ -351,12 +351,15 @@ function AuthGate({ children }) {
   }, [user, loading])
 
   useEffect(() => {
-    if (!user) return
+    if (!user) {
+      setCooldown(null)
+      return
+    }
     fetch('/api/session/status', {
       headers: { Authorization: `Bearer ${user.token}` }
     }).then(r => r.json()).then(d => {
-      if (d.locked) setCooldown(d)
-    }).catch(() => {})
+      setCooldown(d.locked ? d : null)
+    }).catch(() => setCooldown(null))
   }, [user?.userId])
 
   if (loading) {
