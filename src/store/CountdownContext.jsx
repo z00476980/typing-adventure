@@ -29,6 +29,12 @@ export function CountdownProvider({ children }) {
       method: 'POST',
       headers: { Authorization: `Bearer ${user.token}` }
     }).then(r => r.json()).then(d => {
+      if (d.locked) {
+        setIsExpired(true)
+        setIsRunning(false)
+        setTotalSeconds(0)
+        return
+      }
       if (d.ok) {
         setSessionId(d.sessionId)
         const expiresAt = new Date(d.expiresAt).getTime()
