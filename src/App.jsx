@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { BrowserRouter, Routes, Route, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './store/AuthContext'
 import { GameProvider, useGame } from './store/GameContext'
+import { CountdownProvider, useCountdown } from './store/CountdownContext'
 import { LEVELS } from './data/curriculum'
 import { getNextLevel } from './store/progressStore'
 import { calculateStars, calcAccuracy, calcWpm } from './hooks/useGameEngine'
@@ -16,6 +17,26 @@ import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
 import SettingsPage from './pages/SettingsPage'
+import LockScreen from './components/LockScreen'
+
+function ClockOverlay() {
+  const { formatted, isRunning } = useCountdown()
+  if (!isRunning) return null
+  const mins = parseInt(formatted.split(':')[0], 10)
+  const isUrgent = mins <= 2
+  return (
+    <div className="fixed right-8 top-0 bottom-0 z-50 flex items-center justify-center select-none pointer-events-none">
+      <div className="flex flex-col items-center gap-1">
+        <div className={`font-mono text-5xl tracking-wider ${isUrgent ? 'text-red-500' : 'text-forest-700/30'}`}>
+          ⏱️
+        </div>
+        <div className={`font-mono text-4xl font-bold tracking-wider text-center ${isUrgent ? 'text-red-500 animate-pulse' : 'text-forest-800/50'}`}>
+          {formatted}
+        </div>
+      </div>
+    </div>
+  )
+}
 
 const STATIC_PATHS = {
   title: '/',
@@ -63,6 +84,7 @@ function AppContent() {
   const progressRef = useRef(progress)
   progressRef.current = progress
   const [worldLocks, setWorldLocks] = useState({})
+  const { isExpired } = useCountdown()
 
   useEffect(() => {
     if (!user) return
@@ -229,9 +251,16 @@ function AppContent() {
     </div>
   )
 
-  if (screen === 'title') return <TitleScreen onContinue={handleContinue} onReset={handleReset} hasProgress={hasProgress} onOpenPassword={() => dispatch({ type: 'SET_SCREEN', payload: 'changePassword' })} />
+  if (screen === 'title') return (
+    <div>
+      {isExpired && <LockScreen type="expired" />}
+      <TitleScreen onContinue={handleContinue} onReset={handleReset} hasProgress={hasProgress} onOpenPassword={() => dispatch({ type: 'SET_SCREEN', payload: 'changePassword' })} />
+      <ClockOverlay />
+    </div>
+  )
   if (screen === 'map') return (
     <div>
+      {isExpired && <LockScreen type="expired" />}
       <WorldMap progress={progress} onSelectLevel={handleSelectLevel} worldLocks={worldLocks} />
       <div className="fixed bottom-4 left-0 right-0 flex justify-center gap-4">
         <button onClick={() => dispatch({ type: 'SET_SCREEN', payload: 'shop' })} className="bg-white shadow-md rounded-xl px-5 py-2 text-forest-700 font-display">🏪 商店</button>
@@ -239,39 +268,96 @@ function AppContent() {
         <button onClick={() => dispatch({ type: 'SET_SCREEN', payload: 'achievements' })} className="bg-white shadow-md rounded-xl px-5 py-2 text-forest-700 font-display">🏆 成就</button>
         <button onClick={() => dispatch({ type: 'SET_SCREEN', payload: 'settings' })} className="bg-white shadow-md rounded-xl px-5 py-2 text-forest-700 font-display">⚙️ 管理</button>
       </div>
+      <ClockOverlay />
     </div>
   )
-  if (screen === 'game') return <GameScreen levelId={levelId} levelsCompleted={progress.levelsCompleted} onComplete={handleLevelComplete} onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
+  if (screen === 'game') return (
+    <div>
+      {isExpired && <LockScreen type="expired" />}
+      <GameScreen levelId={levelId} levelsCompleted={progress.levelsCompleted} onComplete={handleLevelComplete} onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
+      <ClockOverlay />
+    </div>
+  )
   if (screen === 'complete' && state.gameState) {
     const { result, accuracy, wpm, stars, coinsEarned, level } = state.gameState
     const next = getNextLevel(progress.currentWorld, progress.currentLevel, progress.levelsCompleted)
     return (
-      <LevelComplete
-        result={result} accuracy={accuracy} wpm={wpm}
-        stars={stars} coinsEarned={coinsEarned} level={level}
-        onNext={next ? handleNextLevel : null}
-        onRetry={() => dispatch({ type: 'SET_SCREEN', payload: 'game' })}
-        onMap={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })}
-      />
+      <div>
+        {isExpired && <LockScreen type="expired" />}
+        <LevelComplete
+          result={result} accuracy={accuracy} wpm={wpm}
+          stars={stars} coinsEarned={coinsEarned} level={level}
+          onNext={next ? handleNextLevel : null}
+          onRetry={() => dispatch({ type: 'SET_SCREEN', payload: 'game' })}
+          onMap={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })}
+        />
+        <ClockOverlay />
+      </div>
     )
   }
-  if (screen === 'shop') return <Shop progress={progress} onBuy={handleBuy} onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
-  if (screen === 'achievements') return <Achievements unlocked={progress.unlockedAchievements} onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
-  if (screen === 'fallingLetters') return <FallingLetters onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
-  if (screen === 'settings') return <SettingsPage locks={worldLocks} onToggle={handleToggleLock} onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
-  if (screen === 'changePassword') return <ChangePasswordPage onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'title' })} />
+  if (screen === 'shop') return (
+    <div>
+      {isExpired && <LockScreen type="expired" />}
+      <Shop progress={progress} onBuy={handleBuy} onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
+      <ClockOverlay />
+    </div>
+  )
+  if (screen === 'achievements') return (
+    <div>
+      {isExpired && <LockScreen type="expired" />}
+      <Achievements unlocked={progress.unlockedAchievements} onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
+      <ClockOverlay />
+    </div>
+  )
+  if (screen === 'fallingLetters') return (
+    <div>
+      {isExpired && <LockScreen type="expired" />}
+      <FallingLetters onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
+      <ClockOverlay />
+    </div>
+  )
+  if (screen === 'settings') return (
+    <div>
+      {isExpired && <LockScreen type="expired" />}
+      <SettingsPage locks={worldLocks} onToggle={handleToggleLock} onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'map' })} />
+      <ClockOverlay />
+    </div>
+  )
+  if (screen === 'changePassword') return (
+    <div>
+      {isExpired && <LockScreen type="expired" />}
+      <ChangePasswordPage onBack={() => dispatch({ type: 'SET_SCREEN', payload: 'title' })} />
+      <ClockOverlay />
+    </div>
+  )
 
-  return <TitleScreen onContinue={handleContinue} onReset={handleReset} hasProgress={hasProgress} onOpenPassword={() => dispatch({ type: 'SET_SCREEN', payload: 'changePassword' })} />
+  return (
+    <div>
+      {isExpired && <LockScreen type="expired" />}
+      <TitleScreen onContinue={handleContinue} onReset={handleReset} hasProgress={hasProgress} onOpenPassword={() => dispatch({ type: 'SET_SCREEN', payload: 'changePassword' })} />
+      <ClockOverlay />
+    </div>
+  )
 }
 
 function AuthGate({ children }) {
   const { user, loading } = useAuth()
   const navigate = useNavigate()
   const [authScreen, setAuthScreen] = useState('login')
+  const [cooldown, setCooldown] = useState(null)
 
   useEffect(() => {
     if (!user && !loading) navigate('/', { replace: true })
   }, [user, loading])
+
+  useEffect(() => {
+    if (!user) return
+    fetch('/api/session/status', {
+      headers: { Authorization: `Bearer ${user.token}` }
+    }).then(r => r.json()).then(d => {
+      if (d.locked) setCooldown(d)
+    }).catch(() => {})
+  }, [user?.userId])
 
   if (loading) {
     return (
@@ -288,6 +374,10 @@ function AuthGate({ children }) {
     return <RegisterPage onSwitch={() => setAuthScreen('login')} />
   }
 
+  if (cooldown) {
+    return <LockScreen type="cooldown" remainingMinutes={cooldown.remainingMinutes} />
+  }
+
   return children
 }
 
@@ -296,11 +386,13 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <AuthGate>
-          <GameProvider>
-            <Routes>
-              <Route path="*" element={<AppContent />} />
-            </Routes>
-          </GameProvider>
+          <CountdownProvider>
+            <GameProvider>
+              <Routes>
+                <Route path="*" element={<AppContent />} />
+              </Routes>
+            </GameProvider>
+          </CountdownProvider>
         </AuthGate>
       </AuthProvider>
     </BrowserRouter>
