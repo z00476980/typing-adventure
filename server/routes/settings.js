@@ -24,4 +24,20 @@ router.put('/world-locks', authMiddleware, (req, res) => {
   res.json({ ok: true })
 })
 
+router.get('/timer', authMiddleware, (req, res) => {
+  const db = getDb()
+  const row = db.prepare('SELECT value FROM app_settings WHERE key = ?').get('timer_minutes')
+  res.json({ minutes: parseInt(row?.value || '15', 10) })
+})
+
+router.put('/timer', authMiddleware, (req, res) => {
+  const { minutes } = req.body
+  if (typeof minutes !== 'number' || minutes < 1 || minutes > 120) {
+    return res.status(400).json({ error: '时间范围 1-120 分钟' })
+  }
+  const db = getDb()
+  db.prepare('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)').run('timer_minutes', String(minutes))
+  res.json({ ok: true, minutes })
+})
+
 export default router

@@ -10,23 +10,6 @@ router.post('/start', authMiddleware, (req, res) => {
   const db = getDb()
   const userId = req.userId
 
-  const lastLocked = db.prepare(
-    'SELECT locked_at FROM user_sessions WHERE locked_at IS NOT NULL ORDER BY id DESC LIMIT 1'
-  ).get()
-
-  if (lastLocked) {
-    const lockedAt = new Date(lastLocked.locked_at)
-    const now = new Date()
-    const diffMs = now.getTime() - lockedAt.getTime()
-    const cooldownMs = LOCKOUT_HOURS * 60 * 60 * 1000
-
-    if (diffMs < cooldownMs) {
-      const remainingMs = cooldownMs - diffMs
-      const remainingMinutes = Math.ceil(remainingMs / 60000)
-      return res.json({ locked: true, remainingMinutes, message: '4小时内只能允许玩一次' })
-    }
-  }
-
   const timerRow = db.prepare('SELECT value FROM app_settings WHERE key = ?').get('timer_minutes')
   const timerMinutes = parseInt(timerRow?.value || '15', 10)
 
@@ -63,8 +46,8 @@ router.get('/status', authMiddleware, (req, res) => {
   const userId = req.userId
 
   const lastLocked = db.prepare(
-    'SELECT locked_at FROM user_sessions WHERE locked_at IS NOT NULL ORDER BY id DESC LIMIT 1'
-  ).get()
+    'SELECT locked_at FROM user_sessions WHERE user_id = ? AND locked_at IS NOT NULL ORDER BY id DESC LIMIT 1'
+  ).get(userId)
 
   if (!lastLocked) return res.json({ locked: false })
 
